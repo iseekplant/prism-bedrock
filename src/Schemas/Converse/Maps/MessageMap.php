@@ -126,6 +126,7 @@ class MessageMap
                 ...self::mapImageParts($message->images()),
                 ...self::mapDocumentParts($message->documents(), $message->providerOptions()),
                 ['text' => $message->text()],
+                ...self::mapTrailingText($message->providerOptions('trailingText')),
                 $cacheType ? ['cachePoint' => array_filter(['type' => $cacheType, 'ttl' => data_get($message->providerOptions(), 'cacheTtl')])] : null,
             ]),
         ];

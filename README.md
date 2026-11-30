@@ -251,6 +251,16 @@ $response = Prism::text()
 - `null`, an empty string or an absent callback leaves payloads exactly as before. Tools and system prompts are never altered.
 - Mapping is deterministic, so replaying a stored message (with `trailingText` set) yields byte-identical output. Combined with `cacheLastMessage`, the cache point stays at the very end of the last message, after the note, and earlier messages are unchanged between steps.
 
+### Trailing text on user messages
+
+The same `trailingText` message provider option works on a plain `UserMessage`. Set it to have a harness-written text block emitted **after** the message's own text block (and before any cache breakpoint), which lets callers give the model a note on the very first request, before any tool has run:
+
+```php
+(new UserMessage('Do the task'))->withProviderOptions(['trailingText' => 'Budget: step 1 of 20.']);
+```
+
+`null`, an empty string or an absent option leaves the mapped message exactly as before.
+
 ## Structured Adapted Support
 
 Anthropic does not support a native structured format. 

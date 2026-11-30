@@ -198,3 +198,26 @@ it('round-trips reasoning blocks untouched when notes are added at later steps',
     expect($reasoning($payloads[2]))->toHaveCount(2);
     expect($reasoning($payloads[2])[0]['reasoningContent']['reasoningText']['signature'])->toBe('sig-EqUCCkgICBABGAIiQI3example1234567890');
 });
+
+it('keeps a start note on the first user message byte-identical across every step and before the cache point', function (): void {
+    Http::swap(new Factory);
+    FixtureResponse::fakeResponseSequence('converse', 'converse/generate-text-with-multiple-tool-calls');
+
+    Prism::text()
+        ->using('bedrock', 'us.amazon.nova-micro-v1:0')
+        ->withProviderOptions(['cacheLastMessage' => true])
+        ->withMessages([(new \Prism\Prism\ValueObjects\Messages\UserMessage('Where is the tigers game?'))->withProviderOptions(['trailingText' => 'start note'])])
+        ->withMaxSteps(3)
+        ->withTools(noteTools())
+        ->asText();
+
+    $payloads = collect(Http::recorded())->map(fn (array $pair): array => json_decode($pair[0]->body(), true))->all();
+
+    expect($payloads[0]['messages'][0]['content'])->toBe([
+        ['text' => 'Where is the tigers game?'],
+        ['text' => 'start note'],
+        ['cachePoint' => ['type' => 'default']],
+    ]);
+    expect(json_encode(withoutCachePoints([$payloads[2]['messages'][0]])))->toBe(json_encode(withoutCachePoints([$payloads[0]['messages'][0]])));
+    expect(collect($payloads[2]['messages'][0]['content'])->pluck('text')->filter()->all())->toBe(['Where is the tigers game?', 'start note']);
+});
