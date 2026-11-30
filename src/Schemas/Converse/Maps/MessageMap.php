@@ -88,18 +88,29 @@ class MessageMap
     {
         return [
             'role' => 'user',
-            'content' => array_map(fn (ToolResult $toolResult): array => [
-                'toolResult' => [
-                    'status' => $toolResult->result !== null ? 'success' : 'error',
-                    'toolUseId' => $toolResult->toolCallId,
-                    'content' => [
-                        [
-                            'text' => $toolResult->result,
+            'content' => [
+                ...array_map(fn (ToolResult $toolResult): array => [
+                    'toolResult' => [
+                        'status' => $toolResult->result !== null ? 'success' : 'error',
+                        'toolUseId' => $toolResult->toolCallId,
+                        'content' => [
+                            [
+                                'text' => $toolResult->result,
+                            ],
                         ],
                     ],
-                ],
-            ], $message->toolResults),
+                ], $message->toolResults),
+                ...self::mapTrailingText($message->providerOptions('trailingText')),
+            ],
         ];
+    }
+
+    /**
+     * @return array<int, array<string, string>>
+     */
+    protected static function mapTrailingText(mixed $text): array
+    {
+        return is_string($text) && $text !== '' ? [['text' => $text]] : [];
     }
 
     /**

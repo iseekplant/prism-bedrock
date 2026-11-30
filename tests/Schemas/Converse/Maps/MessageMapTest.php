@@ -381,3 +381,60 @@ it('maps assistant messages with a cache breakpoint and 1h ttl correctly', funct
         ],
     ]]);
 });
+
+it('maps a trailing text block after the toolResult blocks', function (): void {
+    $message = (new ToolResultMessage([
+        new ToolResult(toolCallId: 'call-1', toolName: 'search', args: [], result: 'first'),
+        new ToolResult(toolCallId: 'call-2', toolName: 'search', args: [], result: 'second'),
+    ]))->withProviderOptions(['trailingText' => 'Budget: 3 of 10 steps used.']);
+
+    expect(MessageMap::map([$message]))->toBe([[
+        'role' => 'user',
+        'content' => [
+            ['toolResult' => ['status' => 'success', 'toolUseId' => 'call-1', 'content' => [['text' => 'first']]]],
+            ['toolResult' => ['status' => 'success', 'toolUseId' => 'call-2', 'content' => [['text' => 'second']]]],
+            ['text' => 'Budget: 3 of 10 steps used.'],
+        ],
+    ]]);
+});
+
+it('maps tool results unchanged when the trailing text is absent or empty', function (mixed $options): void {
+    $plain = new ToolResultMessage([new ToolResult(toolCallId: 'call-1', toolName: 'search', args: [], result: 'first')]);
+
+    expect(MessageMap::map([(clone $plain)->withProviderOptions($options)]))->toBe(MessageMap::map([$plain]));
+})->with([
+    'no options' => [[]],
+    'empty string' => [['trailingText' => '']],
+    'null' => [['trailingText' => null]],
+]);
+
+it('maps the same stored message to byte-identical output every time', function (): void {
+    $message = (new ToolResultMessage([
+        new ToolResult(toolCallId: 'call-1', toolName: 'search', args: [], result: 'first'),
+    ]))->withProviderOptions(['trailingText' => 'Spend: $1.20 of $5.00']);
+
+    expect(json_encode(MessageMap::map([$message])))->toBe(json_encode(MessageMap::map([$message])));
+});
+
+it('maps reasoning content then a tool result message with a trailing note', function (): void {
+    $mapped = MessageMap::map([
+        new UserMessage('Look up Nyx'),
+        new AssistantMessage(
+            content: '',
+            toolCalls: [new ToolCall(id: 'call-1', name: 'search', arguments: ['query' => 'Nyx'])],
+            additionalContent: ['thinking' => 'I should search.', 'thinking_signature' => 'sig-123'],
+        ),
+        (new ToolResultMessage([
+            new ToolResult(toolCallId: 'call-1', toolName: 'search', args: ['query' => 'Nyx'], result: 'found'),
+        ]))->withProviderOptions(['trailingText' => 'Step 1 of 5']),
+    ]);
+
+    expect($mapped[1]['content'][0])->toBe([
+        'reasoningContent' => ['reasoningText' => ['text' => 'I should search.', 'signature' => 'sig-123']],
+    ]);
+    expect($mapped[1]['content'][1])->toHaveKey('toolUse');
+    expect($mapped[2]['content'])->toBe([
+        ['toolResult' => ['status' => 'success', 'toolUseId' => 'call-1', 'content' => [['text' => 'found']]]],
+        ['text' => 'Step 1 of 5'],
+    ]);
+});

@@ -9,6 +9,7 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Prism\Bedrock\Bedrock;
 use Prism\Bedrock\Exceptions\PrismBedrockException;
+use Prism\Bedrock\Schemas\Converse\Concerns\BuildsToolResultMessage;
 use Prism\Bedrock\Schemas\Converse\Maps\CitationsMapper;
 use Prism\Bedrock\Schemas\Converse\Maps\FinishReasonMap;
 use Prism\Bedrock\ValueObjects\ConverseStreamState;
@@ -34,7 +35,6 @@ use Prism\Prism\Streaming\Events\ToolResultEvent;
 use Prism\Prism\Text\Request;
 use Prism\Prism\ValueObjects\MessagePartWithCitations;
 use Prism\Prism\ValueObjects\Messages\AssistantMessage;
-use Prism\Prism\ValueObjects\Messages\ToolResultMessage;
 use Prism\Prism\ValueObjects\ToolCall;
 use Prism\Prism\ValueObjects\ToolError;
 use Prism\Prism\ValueObjects\ToolResult;
@@ -43,7 +43,7 @@ use Throwable;
 
 class ConverseStreamHandler
 {
-    use CallsTools;
+    use BuildsToolResultMessage, CallsTools;
 
     protected Response $httpResponse;
 
@@ -303,7 +303,7 @@ class ConverseStreamHandler
                 additionalContent: $thinkingAdditionalContent,
             ));
 
-            $request->addMessage(new ToolResultMessage($toolResults));
+            $request->addMessage($this->toolResultMessage($request, $toolResults, $depth + 1));
 
             $this->sequentialToolErrors = $erroredToolCalls === count($toolCalls)
                 ? $this->sequentialToolErrors + 1
