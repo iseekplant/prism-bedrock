@@ -6,6 +6,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Prism\Bedrock\Contracts\BedrockTextHandler;
+use Prism\Bedrock\Schemas\Converse\Concerns\BuildsToolResultMessage;
 use Prism\Bedrock\Schemas\Converse\Concerns\ExtractsText;
 use Prism\Bedrock\Schemas\Converse\Concerns\ExtractsThinking;
 use Prism\Bedrock\Schemas\Converse\Concerns\ExtractsToolCalls;
@@ -21,7 +22,6 @@ use Prism\Prism\Text\Response as TextResponse;
 use Prism\Prism\Text\ResponseBuilder;
 use Prism\Prism\Text\Step;
 use Prism\Prism\ValueObjects\Messages\AssistantMessage;
-use Prism\Prism\ValueObjects\Messages\ToolResultMessage;
 use Prism\Prism\ValueObjects\Meta;
 use Prism\Prism\ValueObjects\ToolResult;
 use Prism\Prism\ValueObjects\Usage;
@@ -29,7 +29,7 @@ use Throwable;
 
 class ConverseTextHandler extends BedrockTextHandler
 {
-    use CallsTools, ExtractsText, ExtractsThinking, ExtractsToolCalls;
+    use BuildsToolResultMessage, CallsTools, ExtractsText, ExtractsThinking, ExtractsToolCalls;
 
     protected TextResponse $tempResponse;
 
@@ -142,9 +142,10 @@ class ConverseTextHandler extends BedrockTextHandler
     protected function handleToolCalls(Request $request): TextResponse
     {
         $toolResults = $this->callTools($request->tools(), $this->tempResponse->toolCalls);
-        $message = new ToolResultMessage($toolResults);
 
-        $request->addMessage($message);
+        $request->addMessage(
+            $this->toolResultMessage($request, $toolResults, $this->responseBuilder->steps->count() + 1)
+        );
 
         $this->addStep($request, $toolResults);
 

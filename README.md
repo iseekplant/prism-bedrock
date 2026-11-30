@@ -228,6 +228,29 @@ $response = Prism::text()
 > [!TIP]
 > When enabled, any manual `cacheType` breakpoints are removed and replaced with a single breakpoint on the last message.
 
+## Tool Result Notes (Converse only)
+
+Converse tool loops can append a short harness-written text note to the user message that carries the `toolResult` blocks, for example to tell the model how much budget remains. Supply a `toolResultNote` callback in the request's provider options:
+
+```php
+use Prism\Prism\Text\Request;
+
+$response = Prism::text()
+    ->using(Bedrock::KEY, 'us.anthropic.claude-sonnet-4-20250514-v1:0')
+    ->withProviderOptions([
+        'toolResultNote' => fn (Request $request, int $depth): ?string => "Step {$depth} of {$request->maxSteps()} used.",
+    ])
+    ->withTools($tools)
+    ->withMaxSteps(5)
+    ->asText();
+```
+
+- Signature: `callable(Prism\Prism\Text\Request $request, int $depth): ?string`.
+- It runs after each step's tool results are built and before the next model request, for both text and stream handlers, including the first tool round. `$depth` is the number of model steps completed so far (`1` after the first tool round).
+- A non-empty string is stored on the `ToolResultMessage` under the `trailingText` message provider option and emitted as a `text` block **after** the `toolResult` blocks in the same user message. No extra message is added.
+- `null`, an empty string or an absent callback leaves payloads exactly as before. Tools and system prompts are never altered.
+- Mapping is deterministic, so replaying a stored message (with `trailingText` set) yields byte-identical output. Combined with `cacheLastMessage`, the cache point stays at the very end of the last message, after the note, and earlier messages are unchanged between steps.
+
 ## Structured Adapted Support
 
 Anthropic does not support a native structured format. 
