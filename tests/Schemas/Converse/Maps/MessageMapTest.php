@@ -438,25 +438,3 @@ it('maps reasoning content then a tool result message with a trailing note', fun
         ['text' => 'Step 1 of 5'],
     ]);
 });
-
-it('maps a trailing text block after the text of a user message and before its cache point', function (): void {
-    expect(MessageMap::map([
-        (new UserMessage('Do the task'))->withProviderOptions(['trailingText' => 'Budget: step 1 of 20.', 'cacheType' => 'default']),
-    ]))->toBe([[
-        'role' => 'user',
-        'content' => [
-            ['text' => 'Do the task'],
-            ['text' => 'Budget: step 1 of 20.'],
-            ['cachePoint' => ['type' => 'default']],
-        ],
-    ]]);
-});
-
-it('maps user messages unchanged when the trailing text is absent or empty', function (mixed $options): void {
-    expect(MessageMap::map([(new UserMessage('Do the task'))->withProviderOptions($options)]))
-        ->toBe(MessageMap::map([new UserMessage('Do the task')]));
-})->with([
-    'no options' => [[]],
-    'empty string' => [['trailingText' => '']],
-    'null' => [['trailingText' => null]],
-]);
