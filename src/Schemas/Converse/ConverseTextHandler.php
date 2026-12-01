@@ -104,6 +104,21 @@ class ConverseTextHandler extends BedrockTextHandler
             'performanceConfig' => $request->providerOptions('performanceConfig'),
             'promptVariables' => $request->providerOptions('promptVariables'),
             'requestMetadata' => $request->providerOptions('requestMetadata'),
+            ...($request->providerOptions('output_schema')
+                ? [
+                    'outputConfig' => [
+                        'textFormat' => [
+                            'type' => 'json_schema',
+                            'structure' => [
+                                'jsonSchema' => [
+                                    'schema' => json_encode($request->providerOptions('output_schema')->toArray()),
+                                    'name' => $request->providerOptions('output_schema')->name(),
+                                    'description' => 'The output schema',
+                                ],
+                            ],
+                        ],
+                    ],
+                ] : []),
         ]);
     }
 
