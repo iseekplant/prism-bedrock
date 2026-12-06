@@ -12,6 +12,7 @@ use Prism\Bedrock\Exceptions\PrismBedrockException;
 use Prism\Bedrock\Schemas\Converse\Concerns\BuildsToolResultMessage;
 use Prism\Bedrock\Schemas\Converse\Maps\CitationsMapper;
 use Prism\Bedrock\Schemas\Converse\Maps\FinishReasonMap;
+use Prism\Bedrock\Streaming\Events\HeartbeatEvent;
 use Prism\Bedrock\ValueObjects\ConverseStreamState;
 use Prism\Prism\Concerns\CallsTools;
 use Prism\Prism\Enums\FinishReason;
@@ -146,6 +147,11 @@ class ConverseStreamHandler
         }
 
         foreach ($decoder as $message) {
+            yield new HeartbeatEvent(
+                id: EventID::generate(),
+                timestamp: time(),
+            );
+
             $streamEvent = $this->processMessage($message);
 
             if ($streamEvent instanceof Generator) {

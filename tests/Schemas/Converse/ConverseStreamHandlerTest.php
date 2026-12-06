@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Http;
 use NumberFormatter;
 use Prism\Bedrock\Enums\BedrockSchema;
 use Prism\Bedrock\Exceptions\PrismBedrockException;
+use Prism\Bedrock\Streaming\Events\HeartbeatEvent;
 use Prism\Prism\Enums\Citations\CitationSourcePositionType;
 use Prism\Prism\Enums\Citations\CitationSourceType;
 use Prism\Prism\Enums\FinishReason;
@@ -471,6 +472,15 @@ function streamConverseEvents(): array
     );
 }
 
+/**
+ * @param  array<int, StreamEvent>  $events
+ * @return array<int, StreamEvent>
+ */
+function withoutHeartbeats(array $events): array
+{
+    return array_values(array_filter($events, fn (StreamEvent $event): bool => ! $event instanceof HeartbeatEvent));
+}
+
 function successfulConverseStream(): string
 {
     return EventStreamEncoder::encode([
@@ -485,6 +495,20 @@ function successfulConverseStream(): string
         ]],
     ]);
 }
+
+it('yields a heartbeat event on every iteration of the stream', function (): void {
+    fakeConverseStreamSequence(successfulConverseStream());
+
+    $events = streamConverseEvents();
+
+    $heartbeats = array_filter($events, fn (StreamEvent $event): bool => $event instanceof HeartbeatEvent);
+
+    // One per streamed message: messageStart, contentBlockStart, contentBlockDelta, contentBlockStop, messageStop, metadata
+    expect($heartbeats)->toHaveCount(6)
+        ->and($events[0])->toBeInstanceOf(HeartbeatEvent::class)
+        ->and($events[0]->eventKey())->toBe('heartbeat')
+        ->and($events[0]->toArray())->toHaveKeys(['id', 'timestamp']);
+});
 
 it('retries the request when a retryable exception is streamed', function (): void {
     fakeConverseStreamSequence(
@@ -504,7 +528,7 @@ it('yields a recoverable error event before retrying', function (): void {
         successfulConverseStream(),
     );
 
-    $events = streamConverseEvents();
+    $events = withoutHeartbeats(streamConverseEvents());
 
     expect($events[0])->toBeInstanceOf(ErrorEvent::class)
         ->and($events[0]->recoverable)->toBeTrue()
@@ -552,7 +576,7 @@ it('retries when a retryable exception is streamed after partial output', functi
 
     Http::assertSentCount(2);
 
-    $types = array_map(fn (StreamEvent $event): string => $event::class, $events);
+    $types = array_map(fn (StreamEvent $event): string => $event::class, withoutHeartbeats($events));
     $errorIndex = array_search(ErrorEvent::class, $types, true);
 
     expect($errorIndex)->toBe(3)
